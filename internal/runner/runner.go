@@ -21,6 +21,8 @@ type Inputs struct {
 	Comment             string
 	UseWildcardPatterns bool
 	UseDefaultPatterns  bool
+	IgnoreBranches      string
+	IgnoreDefaultBranch bool
 }
 
 func ReadInputs(action *githubactions.Action) Inputs {
@@ -35,6 +37,8 @@ func ReadInputs(action *githubactions.Action) Inputs {
 		Comment:             action.GetInput("comment"),
 		UseWildcardPatterns: action.GetInput("useWildcardPatterns") == "true",
 		UseDefaultPatterns:  action.GetInput("useDefaultPatterns") == "true",
+		IgnoreBranches:      action.GetInput("ignoreBranches"),
+		IgnoreDefaultBranch: action.GetInput("ignoreDefaultBranch") == "true",
 	}
 }
 
@@ -43,6 +47,24 @@ func Run(action *githubactions.Action, defaultPatterns []byte) error {
 
 	inputs := ReadInputs(action)
 	logInputs(action, inputs)
+
+	if ignored, pattern, err := ignoredByPatterns(inputs); err != nil {
+		return err
+	} else if ignored {
+		action.Infof("Skipping branch '%s': matches ignoreBranches pattern '%s'", inputs.Branch, pattern)
+		return nil
+	}
+
+	if inputs.IgnoreDefaultBranch {
+		payload, err := loadEventPayload()
+		if err != nil {
+			action.Warningf("Could not determine the repository's default branch, so the branch is checked: %s", err)
+		} else if isOwnDefaultBranch(payload, inputs.Branch) {
+			action.Infof("Skipping branch '%s': branch is the repository's default branch", inputs.Branch)
+			return nil
+		}
+	}
+
 	action.Infof("Checking branch '%s' against provided patterns...", inputs.Branch)
 
 	allPatterns, err := Collect(inputs, defaultPatterns)
@@ -82,6 +104,25 @@ func Run(action *githubactions.Action, defaultPatterns []byte) error {
 
 	action.Warningf("Branch '%s' does not match any patterns", inputs.Branch)
 	return nil
+}
+
+func ignoredByPatterns(inputs Inputs) (bool, string, error) {
+	for _, pattern := range patterns.ParseInline(inputs.IgnoreBranches) {
+		compiled := pattern
+		if inputs.UseWildcardPatterns {
+			compiled = patterns.ConvertWildcard(pattern)
+		}
+
+		matched, err := Match(compiled, inputs.Branch)
+		if err != nil {
+			return false, "", fmt.Errorf("invalid ignoreBranches pattern '%s': %w", pattern, err)
+		}
+		if matched {
+			return true, pattern, nil
+		}
+	}
+
+	return false, "", nil
 }
 
 func Collect(inputs Inputs, defaultPatterns []byte) ([]string, error) {
@@ -134,5 +175,7 @@ func logInputs(action *githubactions.Action, inputs Inputs) {
 	action.Debugf("Comment template: %s", inputs.Comment)
 	action.Debugf("Use wildcard patterns: %t", inputs.UseWildcardPatterns)
 	action.Debugf("Use default patterns: %t", inputs.UseDefaultPatterns)
+	action.Debugf("Ignore branches: %s", inputs.IgnoreBranches)
+	action.Debugf("Ignore default branch: %t", inputs.IgnoreDefaultBranch)
 	action.Debugf("Branch: %s", inputs.Branch)
 }

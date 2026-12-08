@@ -35,6 +35,14 @@ inputs:
     description: "Use default patterns for branch matching"
     required: false
     default: "false"
+  ignoreBranches:
+    description: "Regex/wildcard patterns for branches to skip without a comment. Multiple patterns, one per line."
+    required: false
+    default: ""
+  ignoreDefaultBranch:
+    description: "Skip the repository's own default branch. Same-named branches from forks are still checked."
+    required: false
+    default: "false"
   branch:
     description: "The branch to match against the pattern"
     required: true

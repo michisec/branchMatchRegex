@@ -28,6 +28,8 @@ func setInputs(t *testing.T, inputs map[string]string) {
 		"github-token",
 		"useWildcardPatterns",
 		"useDefaultPatterns",
+		"ignoreBranches",
+		"ignoreDefaultBranch",
 		"branch",
 	}
 	for _, name := range names {
@@ -71,6 +73,16 @@ func runWithRef(t *testing.T, ref string) string {
 	return out.String()
 }
 
+func writeEvent(t *testing.T, content string) string {
+	t.Helper()
+
+	path := filepath.Join(t.TempDir(), "event.json")
+	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+		t.Fatalf("failed to write event: %v", err)
+	}
+	return path
+}
+
 func TestReadInputs(t *testing.T) {
 	setInputs(t, map[string]string{
 		"patterns":                  "feature/.*",
@@ -81,6 +93,8 @@ func TestReadInputs(t *testing.T) {
 		"github-token":              "token",
 		"useWildcardPatterns":       "true",
 		"useDefaultPatterns":        "true",
+		"ignoreBranches":            "dev\nrelease/.*",
+		"ignoreDefaultBranch":       "true",
 		"branch":                    "feature/test",
 	})
 
@@ -95,6 +109,8 @@ func TestReadInputs(t *testing.T) {
 		Comment:             "custom comment",
 		UseWildcardPatterns: true,
 		UseDefaultPatterns:  true,
+		IgnoreBranches:      "dev\nrelease/.*",
+		IgnoreDefaultBranch: true,
 	}
 
 	if got != want {
@@ -112,6 +128,15 @@ func TestReadInputs(t *testing.T) {
 		setInputs(t, map[string]string{"commentOnUnmatchedPattern": "false"})
 		if got := ReadInputs(githubactions.New()); got.CommentOnUnmatched {
 			t.Error("CommentOnUnmatched = true, want false")
+		}
+	})
+
+	t.Run("does not ignore branches by default", func(t *testing.T) {
+		setInputs(t, map[string]string{})
+		got := ReadInputs(githubactions.New())
+		if got.IgnoreBranches != "" || got.IgnoreDefaultBranch {
+			t.Errorf("IgnoreBranches = %q, IgnoreDefaultBranch = %t, want empty and false",
+				got.IgnoreBranches, got.IgnoreDefaultBranch)
 		}
 	})
 }
@@ -194,6 +219,115 @@ func TestMatch(t *testing.T) {
 			t.Fatal("expected an error, got nil")
 		}
 	})
+}
+
+func TestIgnoredByPatterns(t *testing.T) {
+	t.Run("matches a regex pattern", func(t *testing.T) {
+		ignored, pattern, err := ignoredByPatterns(Inputs{
+			Branch:         "dev",
+			IgnoreBranches: "main\ndev",
+		})
+		if err != nil {
+			t.Fatalf("ignoredByPatterns() returned unexpected error: %v", err)
+		}
+		if !ignored || pattern != "dev" {
+			t.Errorf("ignoredByPatterns() = %t, %q, want true, %q", ignored, pattern, "dev")
+		}
+	})
+
+	t.Run("matches a wildcard pattern", func(t *testing.T) {
+		ignored, pattern, err := ignoredByPatterns(Inputs{
+			Branch:              "release/1.2.3",
+			IgnoreBranches:      "release/*",
+			UseWildcardPatterns: true,
+		})
+		if err != nil {
+			t.Fatalf("ignoredByPatterns() returned unexpected error: %v", err)
+		}
+		if !ignored || pattern != "release/*" {
+			t.Errorf("ignoredByPatterns() = %t, %q, want true, %q", ignored, pattern, "release/*")
+		}
+	})
+
+	t.Run("does not match", func(t *testing.T) {
+		ignored, _, err := ignoredByPatterns(Inputs{
+			Branch:         "feature/test",
+			IgnoreBranches: "^dev$",
+		})
+		if err != nil {
+			t.Fatalf("ignoredByPatterns() returned unexpected error: %v", err)
+		}
+		if ignored {
+			t.Error("expected the branch to be checked")
+		}
+	})
+
+	t.Run("returns an error for an invalid regex", func(t *testing.T) {
+		if _, _, err := ignoredByPatterns(Inputs{
+			Branch:         "feature/test",
+			IgnoreBranches: "[invalid",
+		}); err == nil {
+			t.Fatal("expected an error, got nil")
+		}
+	})
+}
+
+func TestIsOwnDefaultBranch(t *testing.T) {
+	tests := []struct {
+		name   string
+		event  string
+		branch string
+		want   bool
+	}{
+		{
+			name:   "push event on the default branch",
+			event:  `{"repository":{"full_name":"owner/repo","default_branch":"dev"}}`,
+			branch: "dev",
+			want:   true,
+		},
+		{
+			name:   "pull request from the same repository",
+			event:  `{"repository":{"full_name":"owner/repo","default_branch":"dev"},"pull_request":{"head":{"repo":{"full_name":"owner/repo"}}}}`,
+			branch: "dev",
+			want:   true,
+		},
+		{
+			name:   "pull request from a fork with the same branch name",
+			event:  `{"repository":{"full_name":"owner/repo","default_branch":"dev"},"pull_request":{"head":{"repo":{"full_name":"someone/repo"}}}}`,
+			branch: "dev",
+			want:   false,
+		},
+		{
+			name:   "pull request without a head repository",
+			event:  `{"repository":{"full_name":"owner/repo","default_branch":"dev"},"pull_request":{"head":{}}}`,
+			branch: "dev",
+			want:   false,
+		},
+		{
+			name:   "different branch",
+			event:  `{"repository":{"full_name":"owner/repo","default_branch":"dev"}}`,
+			branch: "feature/test",
+			want:   false,
+		},
+		{
+			name:   "missing repository",
+			event:  `{}`,
+			branch: "dev",
+			want:   false,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var payload eventPayload
+			if err := json.Unmarshal([]byte(tt.event), &payload); err != nil {
+				t.Fatalf("failed to parse event: %v", err)
+			}
+			if got := isOwnDefaultBranch(&payload, tt.branch); got != tt.want {
+				t.Errorf("isOwnDefaultBranch() = %t, want %t", got, tt.want)
+			}
+		})
+	}
 }
 
 func TestRun(t *testing.T) {
@@ -477,6 +611,115 @@ func TestRun(t *testing.T) {
 		}
 		if want := "Could not post comment"; strings.Contains(out, want) {
 			t.Errorf("output unexpectedly contains %q:\n%s", want, out)
+		}
+	})
+
+	t.Run("skips a branch matching ignoreBranches", func(t *testing.T) {
+		out, err := runAction(t, map[string]string{
+			"patterns":                  "release/.*",
+			"ignoreBranches":            "dev",
+			"failOnUnmatchedPattern":    "true",
+			"commentOnUnmatchedPattern": "true",
+			"branch":                    "dev",
+		}, nil)
+		if err != nil {
+			t.Fatalf("Run() returned unexpected error: %v", err)
+		}
+		if want := "Skipping branch 'dev': matches ignoreBranches pattern 'dev'"; !strings.Contains(out, want) {
+			t.Errorf("output does not contain %q:\n%s", want, out)
+		}
+		if strings.Contains(out, "Could not post comment") {
+			t.Errorf("output unexpectedly contains a comment warning:\n%s", out)
+		}
+	})
+
+	t.Run("supports wildcard ignoreBranches", func(t *testing.T) {
+		out, err := runAction(t, map[string]string{
+			"patterns":            "release/.*",
+			"ignoreBranches":      "release/*",
+			"useWildcardPatterns": "true",
+			"branch":              "release/1.2.3",
+		}, nil)
+		if err != nil {
+			t.Fatalf("Run() returned unexpected error: %v", err)
+		}
+		if want := "Skipping branch 'release/1.2.3': matches ignoreBranches pattern 'release/*'"; !strings.Contains(out, want) {
+			t.Errorf("output does not contain %q:\n%s", want, out)
+		}
+	})
+
+	t.Run("returns an error for an invalid ignoreBranches pattern", func(t *testing.T) {
+		_, err := runAction(t, map[string]string{
+			"patterns":       "feature/.*",
+			"ignoreBranches": "[invalid",
+			"branch":         "feature/test",
+		}, nil)
+		if err == nil {
+			t.Fatal("expected an error, got nil")
+		}
+		if want := "invalid ignoreBranches pattern"; !strings.Contains(err.Error(), want) {
+			t.Errorf("error does not contain %q: %v", want, err)
+		}
+	})
+
+	t.Run("skips the repository's own default branch", func(t *testing.T) {
+		eventPath := writeEvent(t, `{"repository":{"full_name":"owner/repo","default_branch":"dev"},"pull_request":{"head":{"repo":{"full_name":"owner/repo"}}}}`)
+		setInputs(t, map[string]string{
+			"patterns":                  "feature/.*",
+			"ignoreDefaultBranch":       "true",
+			"failOnUnmatchedPattern":    "true",
+			"commentOnUnmatchedPattern": "true",
+			"branch":                    "dev",
+		})
+		t.Setenv("GITHUB_EVENT_PATH", eventPath)
+
+		var out bytes.Buffer
+		err := Run(githubactions.New(githubactions.WithWriter(&out)), nil)
+		if err != nil {
+			t.Fatalf("Run() returned unexpected error: %v", err)
+		}
+		if want := "Skipping branch 'dev': branch is the repository's default branch"; !strings.Contains(out.String(), want) {
+			t.Errorf("output does not contain %q:\n%s", want, out.String())
+		}
+		if strings.Contains(out.String(), "Could not post comment") {
+			t.Errorf("output unexpectedly contains a comment warning:\n%s", out.String())
+		}
+	})
+
+	t.Run("checks a fork branch with the default branch name", func(t *testing.T) {
+		eventPath := writeEvent(t, `{"repository":{"full_name":"owner/repo","default_branch":"dev"},"pull_request":{"head":{"repo":{"full_name":"someone/repo"}}}}`)
+		setInputs(t, map[string]string{
+			"patterns":                  "feature/.*",
+			"ignoreDefaultBranch":       "true",
+			"commentOnUnmatchedPattern": "false",
+			"branch":                    "dev",
+		})
+		t.Setenv("GITHUB_EVENT_PATH", eventPath)
+
+		var out bytes.Buffer
+		err := Run(githubactions.New(githubactions.WithWriter(&out)), nil)
+		if err != nil {
+			t.Fatalf("Run() returned unexpected error: %v", err)
+		}
+		if want := "Branch 'dev' does not match any patterns"; !strings.Contains(out.String(), want) {
+			t.Errorf("output does not contain %q:\n%s", want, out.String())
+		}
+	})
+
+	t.Run("warns when the default branch cannot be determined", func(t *testing.T) {
+		out, err := runAction(t, map[string]string{
+			"patterns":            "dev",
+			"ignoreDefaultBranch": "true",
+			"branch":              "dev",
+		}, nil)
+		if err != nil {
+			t.Fatalf("Run() returned unexpected error: %v", err)
+		}
+		if want := "Could not determine the repository's default branch"; !strings.Contains(out, want) {
+			t.Errorf("output does not contain %q:\n%s", want, out)
+		}
+		if want := "Branch 'dev' matches pattern: dev"; !strings.Contains(out, want) {
+			t.Errorf("output does not contain %q:\n%s", want, out)
 		}
 	})
 }

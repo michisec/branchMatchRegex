@@ -17,6 +17,8 @@ env:
   INPUT_COMMENT: ""
   INPUT_USEWILDCARDPATTERNS: "false"
   INPUT_USEDEFAULTPATTERNS: "false"
+  INPUT_IGNOREBRANCHES: ""
+  INPUT_IGNOREDEFAULTBRANCH: "false"
 
 jobs:
   checks:
@@ -76,6 +78,8 @@ jobs:
             -e INPUT_COMMENT \
             -e INPUT_USEWILDCARDPATTERNS \
             -e INPUT_USEDEFAULTPATTERNS \
+            -e INPUT_IGNOREBRANCHES \
+            -e INPUT_IGNOREDEFAULTBRANCH \
             -e INPUT_BRANCH \
             "$IMAGE"
 
@@ -109,6 +113,8 @@ jobs:
             -e INPUT_COMMENT \
             -e INPUT_USEWILDCARDPATTERNS \
             -e INPUT_USEDEFAULTPATTERNS \
+            -e INPUT_IGNOREBRANCHES \
+            -e INPUT_IGNOREDEFAULTBRANCH \
             -e INPUT_BRANCH \
             "$IMAGE"
 
@@ -129,6 +135,8 @@ jobs:
             -e INPUT_COMMENT \
             -e INPUT_USEWILDCARDPATTERNS \
             -e INPUT_USEDEFAULTPATTERNS \
+            -e INPUT_IGNOREBRANCHES \
+            -e INPUT_IGNOREDEFAULTBRANCH \
             -e INPUT_BRANCH \
             "$IMAGE"
 
@@ -146,6 +154,8 @@ jobs:
             -e INPUT_COMMENT \
             -e INPUT_USEWILDCARDPATTERNS \
             -e INPUT_USEDEFAULTPATTERNS \
+            -e INPUT_IGNOREBRANCHES \
+            -e INPUT_IGNOREDEFAULTBRANCH \
             -e INPUT_BRANCH \
             "$IMAGE"
 
@@ -163,6 +173,8 @@ jobs:
             -e INPUT_COMMENT \
             -e INPUT_USEWILDCARDPATTERNS \
             -e INPUT_USEDEFAULTPATTERNS \
+            -e INPUT_IGNOREBRANCHES \
+            -e INPUT_IGNOREDEFAULTBRANCH \
             -e INPUT_BRANCH \
             "$IMAGE"
 
@@ -181,6 +193,8 @@ jobs:
             -e INPUT_COMMENT \
             -e INPUT_USEWILDCARDPATTERNS \
             -e INPUT_USEDEFAULTPATTERNS \
+            -e INPUT_IGNOREBRANCHES \
+            -e INPUT_IGNOREDEFAULTBRANCH \
             -e INPUT_BRANCH \
             "$IMAGE"
 
@@ -198,6 +212,8 @@ jobs:
             -e INPUT_COMMENT \
             -e INPUT_USEWILDCARDPATTERNS \
             -e INPUT_USEDEFAULTPATTERNS \
+            -e INPUT_IGNOREBRANCHES \
+            -e INPUT_IGNOREDEFAULTBRANCH \
             -e INPUT_BRANCH \
             "$IMAGE"
 
@@ -216,8 +232,35 @@ jobs:
             -e INPUT_COMMENT \
             -e INPUT_USEWILDCARDPATTERNS \
             -e INPUT_USEDEFAULTPATTERNS \
+            -e INPUT_IGNOREBRANCHES \
+            -e INPUT_IGNOREDEFAULTBRANCH \
             -e INPUT_BRANCH \
             "$IMAGE"
+
+      - name: Test ignored branch
+        env:
+          INPUT_PATTERNS: "never/.*"
+          INPUT_IGNOREBRANCHES: "feature/.*"
+        run: |
+          output="$(docker run --rm \
+            -v "$GITHUB_WORKSPACE:/github/workspace" \
+            -w /github/workspace \
+            -e INPUT_PATTERNS \
+            -e INPUT_PATH \
+            -e INPUT_FAILONUNMATCHEDPATTERN \
+            -e INPUT_COMMENTONUNMATCHEDPATTERN \
+            -e INPUT_COMMENT \
+            -e INPUT_USEWILDCARDPATTERNS \
+            -e INPUT_USEDEFAULTPATTERNS \
+            -e INPUT_IGNOREBRANCHES \
+            -e INPUT_IGNOREDEFAULTBRANCH \
+            -e INPUT_BRANCH \
+            "$IMAGE")"
+          echo "$output"
+          if ! printf '%s\n' "$output" | grep -q "Skipping branch"; then
+            echo "::error::Expected the action to skip the ignored branch"
+            exit 1
+          fi
 
       - name: Test unmatched pattern fails when configured
         env:
@@ -234,6 +277,8 @@ jobs:
             -e INPUT_COMMENT \
             -e INPUT_USEWILDCARDPATTERNS \
             -e INPUT_USEDEFAULTPATTERNS \
+            -e INPUT_IGNOREBRANCHES \
+            -e INPUT_IGNOREDEFAULTBRANCH \
             -e INPUT_BRANCH \
             "$IMAGE"; then
             echo "::error::Expected the action to fail for an unmatched branch"

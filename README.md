@@ -48,6 +48,8 @@ useful for enforcing branch naming conventions in your repositories.
 | `comment`                   | Comment template. Supports `{branch}` and `{patterns}`. Empty uses the default text.           | No       | ""                       |
 | `github-token`              | Token used to post the comment.                                                                | No       | `${{ github.token }}`    |
 | `useWildcardPatterns`       | Treat patterns as wildcards (e.g. `feature/*`) instead of regex.                               | No       | false                    |
+| `ignoreBranches`            | Regex/wildcard patterns for branches to skip without a comment. One pattern per line.          | No       | ""                       |
+| `ignoreDefaultBranch`       | Skip the repository's own default branch. Same-named branches from forks are still checked.     | No       | false                    |
 | `branch`                    | The branch to check.                                                                           | Yes      | `${{ github.head_ref }}` |
 
 **Note:** All specified pattern sources (`patterns`, `useDefaultPatterns`,
@@ -88,6 +90,44 @@ steps:
 Comments are only posted for pull request events. If no pull request or token is
 available, the action logs a warning and continues; the comment failure does not
 change whether the workflow fails.
+
+### Skipping branches
+
+Use `ignoreBranches` to skip branches without a comment or failure. The patterns
+use the same regex syntax as `patterns`, or wildcards when
+`useWildcardPatterns` is enabled:
+
+```yaml
+steps:
+  - uses: michisec/branchMatchRegex@v3.0.0
+    with:
+      patterns: |
+        feature/*
+      ignoreBranches: |
+        dependabot/*
+        release/*
+      useWildcardPatterns: true
+```
+
+Matching branches are skipped even when `failOnUnmatchedPattern: true`.
+
+Set `ignoreDefaultBranch: true` to skip the repository's own default branch.
+This is useful for release pull requests that are opened from the default branch
+(for example `dev` → `prod`):
+
+```yaml
+steps:
+  - uses: michisec/branchMatchRegex@v3.0.0
+    with:
+      patterns: |
+        feature/.*
+      ignoreDefaultBranch: true
+```
+
+The option only skips the default branch of the repository running the
+workflow. A branch with the same name from a fork is still checked. If the
+default branch cannot be determined from the workflow event, the action logs a
+warning and checks the branch normally.
 
 ### Commenting from fork pull requests
 

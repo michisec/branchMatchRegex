@@ -51,7 +51,7 @@ inputs:
 runs:
   using: "docker"
   # Updated automatically by release.yml to the exact release image.
-  image: "docker://ghcr.io/michisec/branchmatchregex:3.2.0@sha256:1e3a9f49f434bea99f1c9a4f50e62f7d0d7fb0708fe98cca80111f4ed509bad7"
+  image: "docker://ghcr.io/michisec/branchmatchregex:3.2.1@sha256:4cf57f34f4a8ebde12f2d0c8628384807578986b84427a9d25954f3fe8d41134"
 
 branding:
   icon: "check-circle"

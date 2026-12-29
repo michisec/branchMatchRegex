@@ -80,7 +80,7 @@ permissions:
   pull-requests: write
 
 steps:
-  - uses: michisec/branchMatchRegex@v3.0.0
+  - uses: michisec/branchMatchRegex@f1b6657a893c47ee65f0c855c3fa32f7ca584514 # v3.2.0
     with:
       patterns: |
         feature/.*
@@ -99,7 +99,7 @@ use the same regex syntax as `patterns`, or wildcards when
 
 ```yaml
 steps:
-  - uses: michisec/branchMatchRegex@v3.0.0
+  - uses: michisec/branchMatchRegex@f1b6657a893c47ee65f0c855c3fa32f7ca584514 # v3.2.0
     with:
       patterns: |
         feature/*
@@ -117,7 +117,7 @@ This is useful for release pull requests that are opened from the default branch
 
 ```yaml
 steps:
-  - uses: michisec/branchMatchRegex@v3.0.0
+  - uses: michisec/branchMatchRegex@f1b6657a893c47ee65f0c855c3fa32f7ca584514 # v3.2.0
     with:
       patterns: |
         feature/.*
@@ -162,7 +162,7 @@ jobs:
   branch:
     runs-on: ubuntu-latest
     steps:
-      - uses: michisec/branchMatchRegex@v3.0.0
+      - uses: michisec/branchMatchRegex@f1b6657a893c47ee65f0c855c3fa32f7ca584514 # v3.2.0
         with:
           branch: ${{ github.head_ref }}
           patterns: |
@@ -209,7 +209,7 @@ patterns: |
 
 ```yaml
 - name: Run branchMatchRegex action
-  uses: michisec/branchMatchRegex@v3.0.0
+  uses: michisec/branchMatchRegex@f1b6657a893c47ee65f0c855c3fa32f7ca584514 # v3.2.0
   with:
     patterns: "feature/.*"
 ```
@@ -218,7 +218,7 @@ patterns: |
 
 ```yaml
 - name: Run branchMatchRegex action
-  uses: michisec/branchMatchRegex@v3.0.0
+  uses: michisec/branchMatchRegex@f1b6657a893c47ee65f0c855c3fa32f7ca584514 # v3.2.0
   with:
     patterns: |
       feature/.*
@@ -230,7 +230,7 @@ patterns: |
 
 ```yaml
 - name: Run branchMatchRegex action
-  uses: michisec/branchMatchRegex@v3.0.0
+  uses: michisec/branchMatchRegex@f1b6657a893c47ee65f0c855c3fa32f7ca584514 # v3.2.0
   with:
     path: "branch-patterns.yml"
 ```
@@ -247,7 +247,7 @@ The file `branch-patterns.yml` could look like this:
 
 ```yaml
 - name: Run branchMatchRegex action
-  uses: michisec/branchMatchRegex@v3.0.0
+  uses: michisec/branchMatchRegex@f1b6657a893c47ee65f0c855c3fa32f7ca584514 # v3.2.0
   with:
     useDefaultPatterns: true
 ```
@@ -256,7 +256,7 @@ The file `branch-patterns.yml` could look like this:
 
 ```yaml
 - name: Run branchMatchRegex action
-  uses: michisec/branchMatchRegex@v3.0.0
+  uses: michisec/branchMatchRegex@f1b6657a893c47ee65f0c855c3fa32f7ca584514 # v3.2.0
   with:
     patterns: |
       feature/.*
@@ -269,7 +269,7 @@ The file `branch-patterns.yml` could look like this:
 
 ```yaml
 - name: Run branchMatchRegex action
-  uses: michisec/branchMatchRegex@v3.0.0
+  uses: michisec/branchMatchRegex@f1b6657a893c47ee65f0c855c3fa32f7ca584514 # v3.2.0
   with:
     patterns: |
       feature/*
@@ -281,7 +281,7 @@ The file `branch-patterns.yml` could look like this:
 
 ```yaml
 - name: Run branchMatchRegex action
-  uses: michisec/branchMatchRegex@v3.0.0
+  uses: michisec/branchMatchRegex@f1b6657a893c47ee65f0c855c3fa32f7ca584514 # v3.2.0
   with:
     path: "https://example.com/patterns.yml"
 ```
